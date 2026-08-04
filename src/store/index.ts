@@ -28,6 +28,11 @@ export default createStore({
         path: '/comparison',
         icon: 'DataAnalysis'
       },
+      {
+        title: '活动分析',
+        path: '/activityanalysis',
+        icon: 'Aim'
+      },
     ]
   },
   getters: {

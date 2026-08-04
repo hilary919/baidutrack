@@ -61,6 +61,14 @@ const routes: Array<RouteRecordRaw> = [
           title: '数据对比'
         }
       },
+      {
+        path: '/activityanalysis',
+        name: 'activityAnalysis',
+        component: () => import('../views/Reports/ActivityAnalysis.vue'),
+        meta: {
+          title: '活动分析'
+        }
+      },
     ]
   },
 ]
