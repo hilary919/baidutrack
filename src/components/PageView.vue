@@ -9,6 +9,8 @@
             range-separator="至"
             start-placeholder="开始日期"
             end-placeholder="结束日期"
+            format="YYYY-MM-DD"
+            value-format="YYYYMMDD"
           />
         </el-form-item>
         <el-form-item label="url关键字">
@@ -49,7 +51,7 @@
         >
         </el-table-column>
       </el-table>
-      <div class="pagination-wrap">
+      <div v-if="!filterKeyword" class="pagination-wrap">
         <el-pagination
           @current-change="handleCurrentChange"
           @size-change="handleSizeChange"
@@ -95,7 +97,7 @@ export default {
       tableData: [],
       totalNum: 0,
       currentPage: 1,
-      pageSize: 20,
+      pageSize: 50,
       params: {
         site_id: store.state.site.site_id,
         start_date: "",
