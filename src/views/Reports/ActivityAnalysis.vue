@@ -40,6 +40,25 @@
       <el-table v-loading="loading" :data="tableData" style="width: 100%">
         <el-table-column type="index" label="序号" width="50"></el-table-column>
         <template v-if="isAggregate">
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <div class="expand-wrap">
+                <el-table :data="row.urls" size="small">
+                  <el-table-column prop="url" label="页面URL"></el-table-column>
+                  <el-table-column
+                    v-for="item in searchItems"
+                    :key="item.name"
+                    :prop="item.name"
+                    :label="item.label"
+                  >
+                    <template v-if="isFormattedMetric(item.name)" #default="{ row: urlRow }">
+                      {{ fmtVal(item.name, urlRow[item.name]) }}
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column prop="activityName" label="活动名称"></el-table-column>
           <el-table-column prop="urlCount" label="URL数" width="90"></el-table-column>
         </template>
@@ -49,7 +68,11 @@
           :key="item.name"
           :prop="item.name"
           :label="item.label"
-        ></el-table-column>
+        >
+          <template v-if="isFormattedMetric(item.name)" #default="{ row }">
+            {{ fmtVal(item.name, row[item.name]) }}
+          </template>
+        </el-table-column>
       </el-table>
       <div v-if="!isAggregate" class="pagination-wrap">
         <el-pagination
@@ -82,7 +105,7 @@ const AVG_STAY_INDEX = VISITED_PAGE_METRICS.findIndex(x => x.name === "average_s
 
 function emptyGroup(name) {
   // 字段名 activityName 与表格 prop、导出列保持一致
-  const g = { activityName: name, urlCount: 0, exitCount: 0, stayWeighted: 0 };
+  const g = { activityName: name, urlCount: 0, exitCount: 0, stayWeighted: 0, urls: [] };
   VISITED_PAGE_METRICS.forEach(m => { g[m.name] = 0; });
   return g;
 }
@@ -157,6 +180,10 @@ export default {
     fmtVal(name, val) {
       return formatMetricValue(name, val);
     },
+    // 表格中这两列展示格式化值（退出率保留1位小数、平均停留时长转分秒）
+    isFormattedMetric(name) {
+      return name === "exit_ratio" || name === "average_stay_time";
+    },
     onMetricsChange(metrics) {
       this.searchItems = metrics.map(m => ({ ...m }));
     },
@@ -223,7 +250,7 @@ export default {
             break;
           }
         }
-        this.addToGroup(target, values);
+        this.addToGroup(target, url, values);
       }
       const rows = groups.concat(other.urlCount ? [other] : []);
       rows.forEach(g => {
@@ -234,14 +261,17 @@ export default {
       this.buildSummary();
       this.loading = false;
     },
-    addToGroup(group, values) {
+    addToGroup(group, url, values) {
       group.urlCount++;
+      const row = { url };
       VISITED_PAGE_METRICS.forEach((m, idx) => {
         const v = Number(values[idx]) || 0;
         group[m.name] += v;
+        row[m.name] = v;
         if (m.name === "exit_count") group.exitCount += v;
         if (m.name === "pv_count") group.stayWeighted += (Number(values[AVG_STAY_INDEX]) || 0) * v;
       });
+      group.urls.push(row);
     },
     buildSummary() {
       const sum = emptyGroup("汇总");
@@ -378,6 +408,10 @@ export default {
       color: #1a1a1a;
     }
   }
+}
+.expand-wrap {
+  padding: 8px 16px;
+  background: #fafbfc;
 }
 .pagination-wrap {
   display: flex;
