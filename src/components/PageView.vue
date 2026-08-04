@@ -77,8 +77,6 @@ import api from "@/http/api";
 import { exportExcel } from "@/utils/export";
 import { loadMetrics, VISITED_PAGE_METRICS, formatMetricValue } from "@/utils/metrics";
 import MetricSelector from "@/components/MetricSelector.vue";
-// 关键字查询模式的全量拉取上限（接口 max_results 有上限，超出截断，设大值覆盖更多匹配）
-const KEYWORD_MAX_RESULTS = 200;
 export default {
   name: "PageView",
   components: { MetricSelector },
@@ -188,12 +186,9 @@ export default {
             return (item.value = resData.sum[0][index]);
           });
           if (that.filterKeyword) {
-            if (
-              that.params.max_results < resData.total &&
-              that.params.max_results !== KEYWORD_MAX_RESULTS
-            ) {
+            if (that.params.max_results !== resData.total) {
               that.params.start_index = 0;
-              that.params.max_results = KEYWORD_MAX_RESULTS;
+              that.params.max_results = resData.total;
               that.getData();
             } else {
               // 按关键词筛选

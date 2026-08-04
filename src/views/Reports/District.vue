@@ -45,7 +45,7 @@
           </li>
         </template>
       </ul>
-      <el-table v-loading="loading" :data="tableData" style="width: 100%" @expand-change="onExpandChange">
+      <el-table v-loading="loading" :data="tableData" :row-key="viewMode === 'province' ? 'areaCode' : undefined" style="width: 100%" @expand-change="onExpandChange">
         <el-table-column type="index" label="序号" width="50">
         </el-table-column>
         <el-table-column v-if="viewMode === 'province'" type="expand">
@@ -252,10 +252,11 @@ export default {
       });
     },
     onExpandChange(row, expandedRows) {
-      // 省份行展开时加载该省城市数据（已加载则复用，避免重复请求）
-      // 延迟到 nextTick 再触发加载：展开事件回调里同步修改 row 数据会重置 el-table 展开状态，导致首次点击不展开
-      if (expandedRows.indexOf(row) !== -1 && !row.cityLoaded) {
-        this.$nextTick(() => this.loadCities(row));
+      // 省份行展开时加载该省城市数据（已加载则复用，避免重复请求）。
+      // 依赖表格 row-key（areaCode）：el-table 深监听 data，任意行属性变更都会重算展开行，
+      // 没有 row-key 会清空全部展开状态（首次点击不展开、展开其他省份时收起已展开的）
+      if (expandedRows.indexOf(row) !== -1 && !row.cityLoaded && !row.cityLoading) {
+        this.loadCities(row);
       }
     },
     loadCities(row) {
