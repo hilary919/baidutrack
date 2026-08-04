@@ -59,6 +59,8 @@
         </el-menu>
       </el-aside>
       <el-main>
+        <!-- 只保留一个 router-view：el-tabs 会挂载所有 pane 的内容，若每个 tab 内放 router-view，
+             开 N 个标签页就会创建 N 个页面组件实例，自动查询的页面会发 N 倍请求 -->
         <el-tabs
           v-model="active_name"
           @tab-click="tabClick"
@@ -71,12 +73,15 @@
             :label="item.title"
             :name="item.path"
             :closable="item.title !== '首页'"
-          >
-            <keep-alive>
-              <router-view></router-view>
-            </keep-alive>
-          </el-tab-pane>
+          ></el-tab-pane>
         </el-tabs>
+        <div class="page-content">
+          <router-view v-slot="{ Component }">
+            <keep-alive>
+              <component :is="Component" />
+            </keep-alive>
+          </router-view>
+        </div>
       </el-main>
     </el-container>
   </div>
@@ -211,6 +216,10 @@ onMounted(() => {
   &.hide-nav {
     :deep(.el-container) { height: 100vh; }
     :deep(.el-tabs.hide-tabs-header .el-tabs__header) { display: none; }
+    .page-content {
+      height: 100vh;
+      overflow: auto;
+    }
   }
   .el-header {
     display: flex;
@@ -305,9 +314,9 @@ onMounted(() => {
       }
       &:hover { color: #409eff; }
     }
-    .el-tabs__content {
-      padding: 16px;
-    }
+  }
+  .page-content {
+    padding: 16px;
   }
 }
 </style>
