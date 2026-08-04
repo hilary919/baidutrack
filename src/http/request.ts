@@ -48,7 +48,7 @@ instance.interceptors.response.use(
             type: "error",
             duration: 5 * 1000
         });
-        // 登录页的校验失败不跳转，由登录页自行处理；skipAuthRedirect 时由调用方处理（路由守卫 URL 参数登录校验）
+        // 登录页的校验失败不跳转，由登录页自行处理；skipAuthRedirect 时由调用方处理（路由守卫登录校验：URL 参数 / 配置文件凭证）
         const skipAuthRedirect = (response.config as any)?.skipAuthRedirect
         if (!skipAuthRedirect && router.currentRoute.value.path !== '/login') {
             localStorage.removeItem("loginUser");
