@@ -51,7 +51,7 @@
                     :prop="item.name"
                     :label="item.label"
                   >
-                    <template v-if="isFormattedMetric(item.name)" #default="{ row: urlRow }">
+                    <template #default="{ row: urlRow }">
                       {{ fmtVal(item.name, urlRow[item.name]) }}
                     </template>
                   </el-table-column>
@@ -69,7 +69,7 @@
           :prop="item.name"
           :label="item.label"
         >
-          <template v-if="isFormattedMetric(item.name)" #default="{ row }">
+          <template #default="{ row }">
             {{ fmtVal(item.name, row[item.name]) }}
           </template>
         </el-table-column>
@@ -179,10 +179,6 @@ export default {
     },
     fmtVal(name, val) {
       return formatMetricValue(name, val);
-    },
-    // 表格中这两列展示格式化值（退出率保留1位小数、平均停留时长转分秒）
-    isFormattedMetric(name) {
-      return name === "exit_ratio" || name === "average_stay_time";
     },
     onMetricsChange(metrics) {
       this.searchItems = metrics.map(m => ({ ...m }));

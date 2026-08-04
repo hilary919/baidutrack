@@ -49,6 +49,9 @@
           :prop="item.name"
           :label="item.label"
         >
+          <template #default="{ row }">
+            {{ fmtVal(item.name, row[item.name]) }}
+          </template>
         </el-table-column>
       </el-table>
       <div v-if="!filterKeyword" class="pagination-wrap">
