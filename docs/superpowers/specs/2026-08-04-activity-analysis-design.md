@@ -14,25 +14,28 @@
 
 ## 2. 配置文件
 
-位置：`public/activity-config.json`（public 静态资源，运行时 fetch 加载，不参与打包）
+位置：`public/project-config.json`（public 静态资源，运行时 fetch 加载，不参与打包；统一项目配置，后期其他配置信息也放此文件）
 
 ```json
 {
   "userName": "xxx",
   "accessToken": "xxx",
-  "activities": [
-    { "id": "1", "name": "618大促", "keyword": "618" },
-    { "id": "2", "name": "双11", "keyword": "shuang11" }
-  ]
+  "activities": {
+    "123456": [
+      { "id": "1", "name": "618大促", "keyword": "618" },
+      { "id": "2", "name": "双11", "keyword": "shuang11" }
+    ]
+  }
 }
 ```
 
 说明：
 
 - `userName` / `accessToken` 可缺省（缺省时跳过配置文件认证补位，走原有逻辑）
-- `activities` 可缺省或为空数组（下拉只有「全部活动」，聚合模式仍可用但无归组映射）
+- `activities` 以 **siteId 为键** 的 JSON 对象，值为该站点下的活动数组；可缺省或为空对象（当前站点下拉只有「全部活动」，聚合模式仍可用但无归组映射）
+- 页面展示的活动名称 = **当前站点**（`store.state.site.site_id`）对应的活动数组；切换站点后活动下拉与聚合归组随之切换
 - 活动 id 读取时统一 `String(id)` 转换（兼容 JSON 数字 id），保证与下拉 value 的字符串约定一致
-- 加载方式：新建 `src/utils/activityConfig.ts` 统一负责 fetch + 内存缓存 + 解析容错，路由守卫与活动页共用
+- 加载方式：新建 `src/utils/projectConfig.ts` 统一负责 fetch + 内存缓存 + 解析容错，路由守卫与活动页共用；提供 `getSiteActivities(config, siteId)` 取当前站点活动列表
 - 加载失败（404 / 解析错误）：降级为空配置，不阻塞页面与认证流程
 
 ## 3. 认证回退（路由守卫改造）
@@ -40,7 +43,7 @@
 改造 `src/router/index.ts` 的 `beforeEach`，优先级：
 
 1. **URL 参数**：`userName` + `token`/`accessToken`（现有逻辑，不变）→ 写入 localStorage → `getSiteList` 校验 → 通过放行 / 失败清态回登录页
-2. **配置文件**：URL 无凭证时，尝试加载 `activity-config.json`，若配置了 `userName` 且 `accessToken` → 写入 localStorage `loginUser` → `getSiteList` 校验 → 通过放行 / 失败继续走后续逻辑
+2. **配置文件**：URL 无凭证时，尝试加载 `project-config.json`，若配置了 `userName` 且 `accessToken` → 写入 localStorage `loginUser` → `getSiteList` 校验 → 通过放行 / 失败继续走后续逻辑
 3. **localStorage**：已有 `loginUser` → 放行（现有逻辑，不变）
 4. 都没有 → 保存 URL 的 site 参数 → 跳登录页（现有逻辑，不变）
 
@@ -57,7 +60,7 @@
 
 ### 4.1 查询条件
 
-- **活动名称**：el-select，选项 = 「全部活动」（value 为空）+ 配置文件 activities 列表（value 为活动 id 字符串，label 为 name）。配置为空时仅「全部活动」
+- **活动名称**：el-select，选项 = 「全部活动」（value 为空）+ **当前站点**的 activities 列表（value 为活动 id 字符串，label 为 name）。当前站点无配置时仅「全部活动」；切换站点后下拉选项随之切换，若已选活动不属于新站点则重置为「全部活动」
 - **统计日期**：el-date-picker daterange，默认当月 1 号 ~ 昨日，格式 `YYYYMMDD`
 - **列配置**：复用 `MetricSelector`（storage-key 用 `activityanalysis`），指标沿用 `VISITED_PAGE_METRICS`
 - **查询 / 导出**按钮
@@ -105,8 +108,8 @@
 
 | 文件 | 动作 |
 |------|------|
-| `public/activity-config.json` | 新增（含示例活动与可空凭证） |
-| `src/utils/activityConfig.ts` | 新增（fetch + 缓存 + 解析） |
+| `public/project-config.json` | 新增（统一项目配置：示例站点活动与可空凭证） |
+| `src/utils/projectConfig.ts` | 新增（fetch + 缓存 + 解析 + getSiteActivities） |
 | `src/views/Reports/ActivityAnalysis.vue` | 新增（页面主体） |
 | `src/router/index.ts` | 修改（新增路由 + 认证回退） |
 | `src/store/index.ts` | 修改（菜单） |
@@ -122,6 +125,7 @@
 
 - 认证优先级四层回退（URL → 配置文件 → localStorage → 登录页）手工验证；含配置凭证无效时恢复已有登录态、无登录态时回登录页两个分支
 - 聚合模式：含多个活动关键字、含未匹配 URL 的场景；ratio/平均时长重算正确性（未勾选退出率列时聚合结果仍正确）
+- 站点切换：切换站点后活动下拉变为新站点配置、聚合按新站点活动归组、已选活动自动重置
 - 明细模式：关键字过滤 + 分页
 - 列配置持久化（localStorage `metrics_activityanalysis`）
 - 导出功能（聚合/明细两种）
