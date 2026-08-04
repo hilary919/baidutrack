@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, RouteRecordRaw } from 'vue-router'
 import store from '@/store'
 import api from '@/http/api'
+import { loadProjectConfig } from '@/utils/projectConfig'
 
 // vue-router 已对 query 解码一次，外部系统可能双重编码（如中文用户名），这里再安全解码一次
 function decodeUserName(value: string): string {
@@ -94,6 +95,22 @@ router.beforeEach(async (to, from, next) => {
       next('/login')
     }
     return
+  }
+
+  // URL 无凭证时，尝试配置文件账号补位（project 配置，供无 URL 参数访问时使用）
+  const config = await loadProjectConfig()
+  if (config.userName && config.accessToken) {
+    const configLogin = JSON.stringify({ userName: config.userName, accessToken: config.accessToken })
+    const prevLoginUser = localStorage.getItem('loginUser')
+    if (prevLoginUser !== configLogin) {
+      localStorage.setItem('loginUser', configLogin)
+      const res = await api.getSiteList({ skipAuthRedirect: true }).catch(() => null)
+      if (!res) {
+        // 配置凭证无效：恢复原登录态（有则写回，无则移除），继续走 localStorage 判断
+        if (prevLoginUser) localStorage.setItem('loginUser', prevLoginUser)
+        else localStorage.removeItem('loginUser')
+      }
+    }
   }
 
   if (localStorage.getItem('loginUser')) {
