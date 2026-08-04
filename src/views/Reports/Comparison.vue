@@ -72,23 +72,19 @@
 import dayjs from 'dayjs'
 import store from '@/store'
 import api from '@/http/api'
-import { VISITED_PAGE_METRICS, aggregateByKeyword } from '@/utils/metrics'
-import { loadProjectConfig, getSiteActivities } from '@/utils/projectConfig'
+import { VISITED_PAGE_METRICS, aggregateByKeyword, isRatioMetric, isTimeMetric, formatDuration } from '@/utils/metrics'
+import { parseReportResult } from '@/utils/report'
 import { ElMessage } from 'element-plus'
 import { CaretTop, CaretBottom, Minus } from '@element-plus/icons-vue'
+import activitySelector from '@/mixins/activitySelector'
 
 // 按活动对比时按关键字过滤 URL 明细，需全量拉取（接口 max_results 有上限，设大值覆盖更多匹配）
 const ACTIVITY_MAX_RESULTS = 200
 
-function isPctMetric(name) {
-  return name.includes('ratio')
-}
-function isTimeMetric(name) {
-  return name === 'average_stay_time'
-}
-
 export default {
   name: 'ComparisonPage',
+  mixins: [activitySelector],
+  components: { CaretTop, CaretBottom, Minus },
   data() {
     return {
       compareMode: 'm-o-m',
@@ -98,12 +94,8 @@ export default {
       customB: [],
       summary: [],
       loading: false,
-      activityList: [],
-      selectedActivity: '',
-      projectConfig: null,
     }
   },
-  components: { CaretTop, CaretBottom, Minus },
   computed: {
     periodLabel() {
       const fmt = 'YYYY年MM月'
@@ -117,25 +109,9 @@ export default {
       }
       return { current: '', compare: '' }
     },
-    selectedActivityObj() {
-      return this.activityList.find(a => a.id === this.selectedActivity) || null
-    },
-    // 不能直接 watch "store.state.site.site_id"：Options API 字符串路径基于组件实例解析，模块级 store 不会被监听
-    siteId() {
-      return store.state.site.site_id
-    },
-  },
-  watch: {
-    siteId() {
-      this.refreshActivities()
-    },
   },
   created() {
     this.onModeChange('m-o-m')
-    loadProjectConfig().then(cfg => {
-      this.projectConfig = cfg
-      this.refreshActivities()
-    })
   },
   methods: {
     onModeChange(mode) {
@@ -147,12 +123,6 @@ export default {
       } else if (mode === 'y-o-y') {
         this.periodA = [prevMonth.startOf('month').format('YYYYMMDD'), prevMonth.endOf('month').format('YYYYMMDD')]
         this.periodB = [prevMonth.subtract(1, 'year').startOf('month').format('YYYYMMDD'), prevMonth.subtract(1, 'year').endOf('month').format('YYYYMMDD')]
-      }
-    },
-    refreshActivities() {
-      this.activityList = this.projectConfig ? getSiteActivities(this.projectConfig, store.state.site.site_id) : []
-      if (this.selectedActivity && !this.activityList.some(a => a.id === this.selectedActivity)) {
-        this.selectedActivity = ''
       }
     },
     onSearch() {
@@ -173,10 +143,10 @@ export default {
       Promise.all([api.getData(pA), api.getData(pB)]).then(([resA, resB]) => {
         this.loading = false
         if (!resA || !resB) return
-        const resultA = resA.body?.data?.[0]?.result
-        const resultB = resB.body?.data?.[0]?.result
-        const sumA = keyword ? aggregateByKeyword(resultA, keyword) : (resultA?.sum?.[0] || [])
-        const sumB = keyword ? aggregateByKeyword(resultB, keyword) : (resultB?.sum?.[0] || [])
+        const parsedA = parseReportResult(resA)
+        const parsedB = parseReportResult(resB)
+        const sumA = keyword ? aggregateByKeyword(parsedA.result, keyword) : parsedA.sum
+        const sumB = keyword ? aggregateByKeyword(parsedB.result, keyword) : parsedB.sum
         this.summary = VISITED_PAGE_METRICS.map((m, i) => {
           const aVal = Number(sumA[i]) || 0
           const bVal = Number(sumB[i]) || 0
@@ -196,42 +166,31 @@ export default {
       }).catch(() => { this.loading = false })
     },
     fmtVal(v, name) {
-      if (isPctMetric(name)) return v.toFixed(1) + '%'
-      if (isTimeMetric(name)) return this.fmtDuration(v)
+      if (isRatioMetric(name)) return v.toFixed(1) + '%'
+      if (isTimeMetric(name)) return formatDuration(v, '0秒')
       return v.toLocaleString('zh-CN')
     },
     fmtDiff(diff, name) {
       const sign = diff >= 0 ? '+' : ''
-      if (isPctMetric(name)) return sign + diff.toFixed(2) + '%'
-      if (isTimeMetric(name)) return sign + this.fmtDuration(Math.abs(diff))
+      if (isRatioMetric(name)) return sign + diff.toFixed(2) + '%'
+      if (isTimeMetric(name)) return sign + formatDuration(Math.abs(diff), '0秒')
       return sign + Math.abs(diff).toLocaleString('zh-CN')
     },
     fmtRate(rate) {
       const sign = rate >= 0 ? '+' : ''
       return sign + rate.toFixed(1) + '%'
     },
-    fmtDuration(s) {
-      if (!s) return '0秒'
-      const m = Math.floor(s / 60)
-      const sec = Math.round(Math.abs(s % 60))
-      return m > 0 ? `${m}分${sec}秒` : `${sec}秒`
-    },
   },
 }
 </script>
 
 <style scoped lang="less">
+@import "@/assets/less/report.less";
 .container {
-  display: flex;
-  flex-direction: column;
   gap: 20px;
 }
 .query-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
   padding: 16px 24px;
-  :deep(.el-form-item) { margin-bottom: 0; }
 }
 .period-display {
   display: flex; align-items: center; gap: 10px; font-size: 14px;

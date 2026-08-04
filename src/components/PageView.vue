@@ -28,18 +28,8 @@
       </el-form>
     </div>
     <div class="result-card">
-      <ul class="result-show">
-        <li v-for="(item, index) in searchItems" :key="index">
-          {{ item.label }}
-          <span class="count">{{ fmtVal(item.name, item.value) }}</span>
-        </li>
-      </ul>
-      <ul v-if="filterKeyword" class="result-show">
-        <li v-for="(count, key) in filterData" v-show="count !== 0 && getMetricLabel(key)" :key="key">
-          关键字{{ getMetricLabel(key) }}
-          <span class="count">{{ count }}</span>
-        </li>
-      </ul>
+      <SummaryStats :items="summaryItems" />
+      <SummaryStats v-if="filterKeyword" :items="filterSummaryItems" />
       <el-table v-loading="loading" :data="tableData" style="width: 100%">
         <el-table-column type="index" label="序号" width="50"> </el-table-column>
         <el-table-column prop="url" label="页面URL"> </el-table-column>
@@ -71,32 +61,28 @@
 </template>
 
 <script>
-import dayjs from "dayjs";
 import store from "@/store";
 import api from "@/http/api";
 import { exportExcel } from "@/utils/export";
 import { loadMetrics, VISITED_PAGE_METRICS, formatMetricValue } from "@/utils/metrics";
+import { parseReportResult, getDefaultDateRange } from "@/utils/report";
+import SummaryStats from "@/components/SummaryStats.vue";
 import MetricSelector from "@/components/MetricSelector.vue";
 export default {
   name: "PageView",
-  components: { MetricSelector },
-  emits: ["updateKeyword"],
+  components: { SummaryStats, MetricSelector },
   props: {
     metricsKey: {
       type: String,
       default: 'visitedpage',
     },
-    keyword: {
-      type: String,
-    },
   },
   data() {
     return {
-      date: "",
-      filterKeyword: this.keyword || "",
+      date: [],
+      filterKeyword: "",
       pageMetrics: VISITED_PAGE_METRICS,
       searchItems: loadMetrics(this.metricsKey, VISITED_PAGE_METRICS),
-      json_fields: {},
       tableData: [],
       totalNum: 0,
       currentPage: 1,
@@ -117,30 +103,21 @@ export default {
       loading: false,
     };
   },
+  computed: {
+    summaryItems() {
+      return this.searchItems.map((m) => ({ label: m.label, value: this.fmtVal(m.name, m.value) }));
+    },
+    filterSummaryItems() {
+      const items = [];
+      Object.entries(this.filterData).forEach(([key, count]) => {
+        const label = this.getMetricLabel(key);
+        if (count !== 0 && label) items.push({ label: `关键字${label}`, value: count });
+      });
+      return items;
+    },
+  },
   created() {
-    let that = this;
-    // // 初始化日期
-    let now = new Date();
-    let nowTime = now.getTime();
-    let oneDayTime = 24 * 60 * 60 * 1000;
-    // 月初
-    let FirstTime = new Date(nowTime - (now.getDate() - 1) * oneDayTime);
-    let yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    this.date = [
-      dayjs(FirstTime).format("YYYYMMDD"),
-      dayjs(yesterday).format("YYYYMMDD"),
-    ];
-
-    // 初始化表格标题
-    let _json = {};
-    that.searchItems.forEach((item) => {
-      _json[item.label] = item.name;
-    });
-    that.json_fields = { 页面URL: "url", ..._json };
-
-    // 页面初始化查询
-    // that.getData();
+    this.date = [...getDefaultDateRange()];
   },
   methods: {
     fmtVal(name, val) {
@@ -178,53 +155,50 @@ export default {
       that.loading = true;
       api.getData(that.params).then((res) => {
         if (!res) { that.loading = false; return; }
-        if (res.header.desc === "success") {
-          let resData = res.body.data[0].result;
-          that.totalNum = resData.total;
-          // 数据总览
-          that.searchItems.map((item, index) => {
-            return (item.value = resData.sum[0][index]);
-          });
-          if (that.filterKeyword) {
-            if (that.params.max_results !== resData.total) {
-              that.params.start_index = 0;
-              that.params.max_results = resData.total;
-              that.getData();
-            } else {
-              // 按关键词筛选
-              resData.items[0].forEach((url, index) => {
-                if (
-                  url[0].name
-                    .toLowerCase()
-                    .indexOf(that.filterKeyword.toLowerCase()) !== -1
-                ) {
-                  let searchs = {};
-                  that.searchItems.forEach((search, index2) => {
-                    searchs[search.name] = resData.items[1][index][index2];
-                    if (
-                      ["pv_count", "visitor_count"].indexOf(search.name) !== -1
-                    ) {
-                      that.filterData[search.name] +=
-                        resData.items[1][index][index2];
-                    }
-                  });
-                  that.tableData.push({ url: url[0].name, ...searchs });
-                }
-              });
-              that.loading = false;
-            }
+        const { total, sum, names, rows } = parseReportResult(res);
+        that.totalNum = total;
+        // 数据总览
+        that.searchItems.map((item, index) => {
+          return (item.value = sum[index]);
+        });
+        if (that.filterKeyword) {
+          // 关键字模式下全量拉取（接口分页上限固定），再按关键字过滤
+          if (that.params.max_results !== total) {
+            that.params.start_index = 0;
+            that.params.max_results = total;
+            that.getData();
           } else {
-            // 表格数据格式化
-            resData.items[0].forEach((url) => {
-              that.tableData.push({ url: url[0].name });
-            });
-            resData.items[1].forEach((item, index) => {
-              that.searchItems.forEach((search, index2) => {
-                that.tableData[index][search.name] = item[index2];
-              });
+            names.forEach((url, index) => {
+              if (
+                url[0].name
+                  .toLowerCase()
+                  .indexOf(that.filterKeyword.toLowerCase()) !== -1
+              ) {
+                let searchs = {};
+                that.searchItems.forEach((search, index2) => {
+                  searchs[search.name] = rows[index][index2];
+                  if (
+                    ["pv_count", "visitor_count"].indexOf(search.name) !== -1
+                  ) {
+                    that.filterData[search.name] += rows[index][index2];
+                  }
+                });
+                that.tableData.push({ url: url[0].name, ...searchs });
+              }
             });
             that.loading = false;
           }
+        } else {
+          // 表格数据格式化
+          names.forEach((url) => {
+            that.tableData.push({ url: url[0].name });
+          });
+          rows.forEach((item, index) => {
+            that.searchItems.forEach((search, index2) => {
+              that.tableData[index][search.name] = item[index2];
+            });
+          });
+          that.loading = false;
         }
       });
     },
@@ -254,57 +228,5 @@ export default {
 </script>
 
 <style scoped lang="less">
-.container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.query-card, .result-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  padding: 20px 24px;
-}
-.query-card {
-  :deep(.el-form) { margin-bottom: 0; }
-  :deep(.el-form-item) { margin-bottom: 0; }
-}
-.result-show {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding-bottom: 24px;
-  border-bottom: 1px solid #f0f0f0;
-  margin-bottom: 20px;
-  li {
-    list-style: none;
-    margin: 8px 24px;
-    font-size: 14px;
-    color: #666;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    .count {
-      font-size: 28px;
-      font-weight: 700;
-      color: #1a1a1a;
-    }
-  }
-}
-.pagination-wrap {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
-}
-:deep(.el-table) {
-  --el-table-border-color: #f0f0f0;
-  .el-table__header th {
-    background: #fafafa;
-    font-weight: 600;
-    color: #333;
-  }
-}
+@import "@/assets/less/report.less";
 </style>

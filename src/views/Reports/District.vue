@@ -33,18 +33,7 @@
       </el-form>
     </div>
     <div class="result-card">
-      <ul class="result-show">
-        <li v-for="(item, index) in searchItems" :key="index">
-          {{ item.label }}
-          <span class="count">{{ fmtVal(item.name, item.value) }}</span>
-        </li>
-        <template v-for="(count, key) in filterData">
-          <li v-if="count !== 0" :key="key">
-            {{ key }}
-            <span class="count">{{ count }}</span>
-          </li>
-        </template>
-      </ul>
+      <SummaryStats :items="summaryItems" />
       <el-table v-loading="loading" :data="tableData" :row-key="viewMode === 'province' ? 'areaCode' : undefined" style="width: 100%" @expand-change="onExpandChange">
         <el-table-column type="index" label="序号" width="50">
         </el-table-column>
@@ -82,27 +71,21 @@
           </template>
         </el-table-column>
       </el-table>
-      <!-- <el-pagination
-        @current-change="handleCurrentChange"
-        :page-size="params.max_results"
-        layout="prev, pager, next"
-        :total="totalNum"
-      >
-      </el-pagination> -->
     </div>
   </div>
 </template>
 
 <script>
-import dayjs from "dayjs";
-import { exportExcel } from "@/utils/export";
-import { loadMetrics, DISTRICT_METRICS, formatMetricValue } from "@/utils/metrics";
 import store from "@/store";
 import api from "@/http/api";
+import { exportExcel } from "@/utils/export";
+import { loadMetrics, DISTRICT_METRICS, formatMetricValue } from "@/utils/metrics";
+import { parseReportResult, getDefaultDateRange, sortByMetric } from "@/utils/report";
+import SummaryStats from "@/components/SummaryStats.vue";
 import MetricSelector from "@/components/MetricSelector.vue";
 export default {
   name: "DistrictPage",
-  components: { MetricSelector },
+  components: { SummaryStats, MetricSelector },
   data() {
     return {
       date: [],
@@ -121,25 +104,18 @@ export default {
         viewType: "",
         area: "",
       },
-      filterData: {
-        pv_count: 0,
-        visitor_count: 0,
-      },
       current: 0,
       loading: false,
       viewMode: 'province',
     };
   },
+  computed: {
+    summaryItems() {
+      return this.searchItems.map((m) => ({ label: m.label, value: this.fmtVal(m.name, m.value) }));
+    },
+  },
   created() {
-    const firstDay = dayjs().startOf("month").format("YYYYMMDD");
-    const yesterday = dayjs().subtract(1, "day").format("YYYYMMDD");
-    this.date = [firstDay, yesterday];
-    // 初始化表格标题
-    let _json = {};
-    this.searchItems.forEach((item) => {
-      _json[item.label] = item.name;
-    });
-    this.json_fields = { 城市: "area", ..._json };
+    this.date = [...getDefaultDateRange()];
   },
   methods: {
     fmtVal(name, val) {
@@ -150,9 +126,6 @@ export default {
     },
     onViewModeChange() {
       this.tableData.length = 0;
-      const filter = {};
-      this.searchItems.forEach(m => { filter[m.name] = 0; });
-      this.filterData = filter;
     },
     onSearch() {
       this.params.site_id = store.state.site.site_id;
@@ -161,9 +134,6 @@ export default {
       this.totalNum = 0;
       this.current = 0;
       this.tableData.length = 0;
-      const filter = {};
-      this.searchItems.forEach(m => { filter[m.name] = 0; });
-      this.filterData = filter;
       this.getData();
     },
     getData(areaItem) {
@@ -179,28 +149,26 @@ export default {
         that.params.area = "";
         api.getData(that.params).then((res) => {
           if (!res) { that.loading = false; return; }
-          if (res.header.desc === "success") {
-            let resData = res.body.data[0].result;
-            that.searchItems.map((item, index) => {
-              return (item.value = resData.sum[0][index]);
+          const { sum, names, rows } = parseReportResult(res);
+          that.searchItems.map((item, index) => {
+            return (item.value = sum[index]);
+          });
+          names.forEach((item) => {
+            that.tableData.push({
+              area: item[0].name || item[0].area,
+              areaCode: item[0].area,
+              cities: [],
+              cityLoading: false,
+              cityLoaded: false,
             });
-            resData.items[0].forEach((item) => {
-              that.tableData.push({
-                area: item[0].name || item[0].area,
-                areaCode: item[0].area,
-                cities: [],
-                cityLoading: false,
-                cityLoaded: false,
-              });
+          });
+          rows.forEach((dataRow, index) => {
+            that.searchItems.forEach((search, index2) => {
+              that.tableData[index][search.name] = dataRow[index2];
             });
-            resData.items[1].forEach((dataRow, index) => {
-              that.searchItems.forEach((search, index2) => {
-                that.tableData[index][search.name] = dataRow[index2];
-              });
-            });
-            that.tableData = that.jsonsor(that.tableData, "pv_count");
-            that.loading = false;
-          }
+          });
+          that.tableData = sortByMetric(that.tableData, "pv_count");
+          that.loading = false;
         });
         return;
       }
@@ -217,36 +185,33 @@ export default {
       }
       api.getData(that.params).then((res) => {
         if (!res) { that.loading = false; return; }
-        if (res.header.desc === "success") {
-          let resData = res.body.data[0].result;
-          if (!areaItem) {
-            that.totalNum += resData.total;
-            that.searchItems.map((item, index) => {
-              return (item.value = resData.sum[0][index]);
+        const { total, sum, names, rows } = parseReportResult(res);
+        if (!areaItem) {
+          that.totalNum += total;
+          that.searchItems.map((item, index) => {
+            return (item.value = sum[index]);
+          });
+          names.forEach((item) => {
+            that.getData(item[0]);
+          });
+        } else {
+          let len = that.tableData.length;
+          names.forEach((item) => {
+            that.tableData.push({
+              province: areaItem.name,
+              area: item[0].name,
             });
-            resData.items[0].forEach((item) => {
-              that.getData(item[0]);
+          });
+          rows.forEach((item) => {
+            that.searchItems.forEach((search, index2) => {
+              that.tableData[len][search.name] = item[index2];
             });
-          } else {
-            let len = that.tableData.length;
-            resData.items[0].forEach((item) => {
-              that.tableData.push({
-                province: areaItem.name,
-                area: item[0].name,
-              });
-            });
-            resData.items[1].forEach((item) => {
-              that.searchItems.forEach((search, index2) => {
-                that.tableData[len][search.name] = item[index2];
-              });
-              len++;
-            });
-            that.current++;
-            if (that.current === that.totalNum) {
-              let _table = that.jsonsor(that.tableData, "pv_count");
-              that.tableData = _table;
-              that.loading = false;
-            }
+            len++;
+          });
+          that.current++;
+          if (that.current === that.totalNum) {
+            that.tableData = sortByMetric(that.tableData, "pv_count");
+            that.loading = false;
           }
         }
       });
@@ -274,32 +239,17 @@ export default {
         row.cityLoading = false;
         row.cityLoaded = true;
         if (!res) return;
-        const resData = res.body.data[0].result;
+        const { names, rows } = parseReportResult(res);
         const cities = [];
-        resData.items[0].forEach((item, index) => {
+        names.forEach((item, index) => {
           const cityRow = { area: item[0].name || item[0].area };
           that.searchItems.forEach((search, index2) => {
-            cityRow[search.name] = resData.items[1][index][index2];
+            cityRow[search.name] = rows[index][index2];
           });
           cities.push(cityRow);
         });
         row.cities = cities;
       });
-    },
-    jsonsor(arr, sortBy) {
-      var getSortFun = function (sortBy) {
-        var sortFun = function (a, b) {
-          return a[sortBy] > b[sortBy] ? -1 : 1;
-        };
-        return sortFun;
-      };
-      var orderarr = arr.sort(getSortFun(sortBy));
-      return orderarr;
-    },
-    handleCurrentChange(num) {
-      let that = this;
-      that.params.start_index = (num - 1) * that.params.max_results;
-      that.getData();
     },
     exportData() {
       exportExcel(this.tableData, `访问地区TOP10_${this.date.join("_")}`);
@@ -309,52 +259,8 @@ export default {
 </script>
 
 <style scoped lang="less">
-.container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.query-card, .result-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  padding: 20px 24px;
-}
-.query-card :deep(.el-form-item) { margin-bottom: 0; }
-.result-show {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding-bottom: 24px;
-  border-bottom: 1px solid #f0f0f0;
-  margin-bottom: 20px;
-  li {
-    list-style: none;
-    margin: 8px 24px;
-    font-size: 14px;
-    color: #666;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-  .count {
-    font-size: 28px;
-    font-weight: 700;
-    color: #1a1a1a;
-  }
-}
+@import "@/assets/less/report.less";
 .expand-wrap {
-  padding: 8px 16px;
-  background: #fafbfc;
   min-height: 100px;
-}
-:deep(.el-table) {
-  --el-table-border-color: #f0f0f0;
-  .el-table__header th {
-    background: #fafafa;
-    font-weight: 600;
-    color: #333;
-  }
 }
 </style>

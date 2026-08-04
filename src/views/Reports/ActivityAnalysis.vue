@@ -30,12 +30,7 @@
       </el-form>
     </div>
     <div class="result-card">
-      <ul class="result-show">
-        <li v-for="(item, index) in searchItems" :key="index">
-          {{ item.label }}
-          <span class="count">{{ fmtVal(item.name, item.value) }}</span>
-        </li>
-      </ul>
+      <SummaryStats :items="summaryItems" />
       <el-table v-loading="loading" :data="tableData" style="width: 100%">
         <el-table-column type="index" label="序号" width="50"></el-table-column>
         <template v-if="isAggregate">
@@ -89,14 +84,15 @@
 </template>
 
 <script>
-import dayjs from "dayjs";
 import store from "@/store";
 import api from "@/http/api";
 import { ElMessage } from "element-plus";
 import { exportExcel } from "@/utils/export";
 import { loadMetrics, VISITED_PAGE_METRICS, formatMetricValue } from "@/utils/metrics";
-import { loadProjectConfig, getSiteActivities } from "@/utils/projectConfig";
+import { parseReportResult, getDefaultDateRange } from "@/utils/report";
+import SummaryStats from "@/components/SummaryStats.vue";
 import MetricSelector from "@/components/MetricSelector.vue";
+import activitySelector from "@/mixins/activitySelector";
 
 const ALL_METRIC_NAMES = VISITED_PAGE_METRICS.map(m => m.name);
 const COUNT_METRICS = ["pv_count", "visitor_count", "ip_count", "visit1_count", "outward_count", "exit_count"];
@@ -111,14 +107,12 @@ function emptyGroup(name) {
 
 export default {
   name: "ActivityAnalysis",
-  components: { MetricSelector },
+  components: { SummaryStats, MetricSelector },
+  mixins: [activitySelector],
   data() {
     return {
       pageMetrics: VISITED_PAGE_METRICS,
       searchItems: loadMetrics("activityanalysis", VISITED_PAGE_METRICS),
-      activityList: [],
-      configLoaded: false,
-      selectedActivity: "",
       date: [],
       tableData: [],
       totalNum: 0,
@@ -126,7 +120,6 @@ export default {
       pageSize: 20,
       loading: false,
       detailRows: [], // 明细模式过滤后的全部匹配行，供本地分页
-      projectConfig: null,
       autoSiteId: null,
     };
   },
@@ -134,42 +127,23 @@ export default {
     isAggregate() {
       return !this.selectedActivity;
     },
-    selectedActivityObj() {
-      return this.activityList.find(a => a.id === this.selectedActivity) || null;
-    },
-    // 不能直接 watch "store.state.site.site_id"：Options API 字符串路径基于组件实例解析，模块级 store 不会被监听
-    siteId() {
-      return store.state.site.site_id;
+    summaryItems() {
+      return this.searchItems.map((m) => ({ label: m.label, value: this.fmtVal(m.name, m.value) }));
     },
   },
   created() {
-    this.date = [
-      dayjs().startOf("month").format("YYYYMMDD"),
-      dayjs().subtract(1, "day").format("YYYYMMDD"),
-    ];
-    loadProjectConfig().then(cfg => {
-      this.projectConfig = cfg;
-      this.configLoaded = true;
-      this.refreshActivities();
-      this.tryAutoQuery();
-    });
+    this.date = [...getDefaultDateRange()];
   },
   watch: {
+    // 站点或配置加载完成后自动查询一次（autoSiteId 保证同一站点只查一次）
     siteId() {
-      this.refreshActivities();
+      this.tryAutoQuery();
+    },
+    projectConfig() {
       this.tryAutoQuery();
     },
   },
   methods: {
-    // 当前站点的活动列表：从配置按 siteId 取值；切换站点后已选活动若不属于新站点则重置为全部活动
-    refreshActivities() {
-      this.activityList = this.projectConfig
-        ? getSiteActivities(this.projectConfig, store.state.site.site_id)
-        : [];
-      if (this.selectedActivity && !this.activityList.some(a => a.id === this.selectedActivity)) {
-        this.selectedActivity = "";
-      }
-    },
     tryAutoQuery() {
       const siteId = store.state.site.site_id;
       if (!siteId || !this.configLoaded || this.autoSiteId === siteId) return;
@@ -210,9 +184,9 @@ export default {
       this.loading = true;
       api.getData(base).then(res => {
         if (!res) { this.loading = false; return; }
-        const result = res.body.data[0].result;
-        if (result.total > this.pageSize) {
-          api.getData({ ...base, max_results: result.total }).then(res2 => {
+        const { total } = parseReportResult(res);
+        if (total > this.pageSize) {
+          api.getData({ ...base, max_results: total }).then(res2 => {
             if (!res2) { this.loading = false; return; }
             this.buildAggregate(res2);
           });
@@ -222,8 +196,8 @@ export default {
       });
     },
     buildAggregate(res) {
-      const result = res.body.data[0].result;
-      if (result.total === 0) {
+      const { total, names, rows } = parseReportResult(res);
+      if (total === 0) {
         // 站点无数据：清空表格显示空态，汇总归零
         this.tableData = [];
         this.buildSummary();
@@ -232,12 +206,10 @@ export default {
       }
       const groups = this.activityList.map(a => emptyGroup(a.name));
       const other = emptyGroup("其他");
-      const urlNames = result.items[0];
-      const urlValues = result.items[1];
-      for (let i = 0; i < urlNames.length; i++) {
-        const url = String(urlNames[i][0].name || "");
+      for (let i = 0; i < names.length; i++) {
+        const url = String(names[i][0].name || "");
         const lower = url.toLowerCase();
-        const values = urlValues[i];
+        const values = rows[i];
         let target = other;
         for (let j = 0; j < this.activityList.length; j++) {
           if (lower.indexOf(this.activityList[j].keyword.toLowerCase()) !== -1) {
@@ -247,12 +219,12 @@ export default {
         }
         this.addToGroup(target, url, values);
       }
-      const rows = groups.concat(other.urlCount ? [other] : []);
-      rows.forEach(g => {
+      const list = groups.concat(other.urlCount ? [other] : []);
+      list.forEach(g => {
         g.exit_ratio = g.pv_count ? ((g.exitCount / g.pv_count) * 100) : 0;
         g.average_stay_time = g.pv_count ? (g.stayWeighted / g.pv_count) : 0;
       });
-      this.tableData = rows;
+      this.tableData = list;
       this.buildSummary();
       this.loading = false;
     },
@@ -296,34 +268,35 @@ export default {
       this.loading = true;
       api.getData(base).then(res => {
         if (!res) { this.loading = false; return; }
-        const result = res.body.data[0].result;
+        const { total, sum, names, rows } = parseReportResult(res);
         this.searchItems.forEach((item, index) => {
-          item.value = result.sum[0][index];
+          item.value = sum[index];
         });
-        if (base.max_results !== result.total) {
-          api.getData({ ...base, max_results: result.total }).then(res2 => {
+        if (base.max_results !== total) {
+          api.getData({ ...base, max_results: total }).then(res2 => {
             if (!res2) { this.loading = false; return; }
-            this.detailRows = this.filterDetailRows(res2.body.data[0].result, keyword);
+            const parsed = parseReportResult(res2);
+            this.detailRows = this.filterDetailRows(parsed.names, parsed.rows, keyword);
             this.applyDetailPage();
           });
         } else {
-          this.detailRows = this.filterDetailRows(result, keyword);
+          this.detailRows = this.filterDetailRows(names, rows, keyword);
           this.applyDetailPage();
         }
       });
     },
-    filterDetailRows(result, keyword) {
-      const rows = [];
-      result.items[0].forEach((url, index) => {
+    filterDetailRows(names, rows, keyword) {
+      const matches = [];
+      names.forEach((url, index) => {
         if (String(url[0].name).toLowerCase().indexOf(keyword.toLowerCase()) !== -1) {
           const row = { url: url[0].name };
           this.searchItems.forEach((search, index2) => {
-            row[search.name] = result.items[1][index][index2];
+            row[search.name] = rows[index][index2];
           });
-          rows.push(row);
+          matches.push(row);
         }
       });
-      return rows;
+      return matches;
     },
     applyDetailPage() {
       this.totalNum = this.detailRows.length;
@@ -366,61 +339,5 @@ export default {
 </script>
 
 <style scoped lang="less">
-.container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.query-card, .result-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  padding: 20px 24px;
-}
-.query-card {
-  :deep(.el-form) { margin-bottom: 0; }
-  :deep(.el-form-item) { margin-bottom: 0; }
-}
-.result-show {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding-bottom: 24px;
-  border-bottom: 1px solid #f0f0f0;
-  margin-bottom: 20px;
-  li {
-    list-style: none;
-    margin: 8px 24px;
-    font-size: 14px;
-    color: #666;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    .count {
-      font-size: 28px;
-      font-weight: 700;
-      color: #1a1a1a;
-    }
-  }
-}
-.expand-wrap {
-  padding: 8px 16px;
-  background: #fafbfc;
-}
-.pagination-wrap {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
-}
-:deep(.el-table) {
-  --el-table-border-color: #f0f0f0;
-  .el-table__header th {
-    background: #fafafa;
-    font-weight: 600;
-    color: #333;
-  }
-}
+@import "@/assets/less/report.less";
 </style>

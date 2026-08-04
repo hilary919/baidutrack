@@ -1,0 +1,36 @@
+// 报表页面通用样式：在页面 <style scoped lang="less"> 顶部 @import 使用
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.query-card,
+.result-card {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  padding: 20px 24px;
+}
+.query-card {
+  :deep(.el-form) { margin-bottom: 0; }
+  :deep(.el-form-item) { margin-bottom: 0; }
+}
+.pagination-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+}
+.expand-wrap {
+  padding: 8px 16px;
+  background: #fafbfc;
+}
+:deep(.el-table) {
+  --el-table-border-color: #f0f0f0;
+  .el-table__header th {
+    background: #fafafa;
+    font-weight: 600;
+    color: #333;
+  }
+}

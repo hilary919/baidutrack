@@ -48,6 +48,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useStore } from "vuex";
 import dayjs from "dayjs";
 import api from "@/http/api";
+import { formatDuration } from "@/utils/metrics";
 import { Refresh, CaretTop, CaretBottom, Minus } from "@element-plus/icons-vue";
 
 const store = useStore();
@@ -181,7 +182,7 @@ function fmtNum(n: number): string {
 function formatMetric(idx: number, val: any): string {
   const n = toNum(val)
   if (idx === 3) return n.toFixed(1) + '%'
-  if (idx === 4) return fmtDuration(n)
+  if (idx === 4) return formatDuration(n)
   return fmtNum(n)
 }
 
@@ -191,16 +192,9 @@ function formatChange(idx: number, yesterday: number, today: number): string {
   const pct = (diff / yesterday) * 100
   const sign = diff >= 0 ? '+' : ''
   if (idx === 3 || idx === 4) {
-    return sign + (idx === 3 ? diff.toFixed(2) + '%' : fmtDuration(Math.abs(diff)))
+    return sign + (idx === 3 ? diff.toFixed(2) + '%' : formatDuration(Math.abs(diff)))
   }
   return sign + pct.toFixed(1) + '%'
-}
-
-function fmtDuration(s: number): string {
-  if (!s) return '--'
-  const m = Math.floor(s / 60)
-  const sec = Math.round(s % 60)
-  return m > 0 ? `${m}分${sec}秒` : `${sec}秒`
 }
 
 watch(

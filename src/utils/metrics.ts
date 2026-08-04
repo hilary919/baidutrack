@@ -18,14 +18,27 @@ export function loadMetrics(key: string, available: MetricItem[]): MetricItem[] 
   return available.filter(m => DEFAULT_METRICS.includes(m.name))
 }
 
+export function isRatioMetric(name: string): boolean {
+  return name.includes('ratio')
+}
+
+export function isTimeMetric(name: string): boolean {
+  return name === 'average_stay_time' || name === 'avg_visit_time'
+}
+
+// 秒数格式化为"x分y秒"，空值/0 显示 emptyText
+export function formatDuration(seconds: number, emptyText = '--'): string {
+  const n = Math.round(Number(seconds) || 0)
+  if (!n) return emptyText
+  const m = Math.floor(n / 60)
+  const s = n % 60
+  return m > 0 ? `${m}分${s}秒` : `${s}秒`
+}
+
 export function formatMetricValue(name: string, val: any): string {
   const n = Number(val) || 0
-  if (name.includes('ratio')) return n.toFixed(1) + '%'
-  if (name === 'average_stay_time' || name === 'avg_visit_time') {
-    const m = Math.floor(n / 60)
-    const s = Math.round(n % 60)
-    return m > 0 ? `${m}分${s}秒` : `${s}秒`
-  }
+  if (isRatioMetric(name)) return n.toFixed(1) + '%'
+  if (isTimeMetric(name)) return formatDuration(n, '0秒')
   if (name === 'avg_visit_pages') return n.toFixed(1)
   return n.toLocaleString('zh-CN')
 }
