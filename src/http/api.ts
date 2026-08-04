@@ -1,10 +1,11 @@
 import request from './request'
 
 export default {
-    getSiteList: () => {
+    getSiteList: (config?: any) => {
         return request({
             url: 'getSiteList',
-            method: 'post'
+            method: 'post',
+            ...config
         });
     },
     getData: (data: any) => {
