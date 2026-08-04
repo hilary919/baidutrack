@@ -30,6 +30,39 @@ export function formatMetricValue(name: string, val: any): string {
   return n.toLocaleString('zh-CN')
 }
 
+// 按关键字过滤 URL 明细并聚合成与 VISITED_PAGE_METRICS 顺序一致的指标数组：
+// 计数类直接求和，退出率按 exit_count/pv_count 重算，平均停留时长按 PV 加权平均
+export function aggregateByKeyword(result: any, keyword: string): number[] {
+  const names: any[] = result?.items?.[0] || []
+  const rows: any[][] = result?.items?.[1] || []
+  const metricIdx = (name: string) => VISITED_PAGE_METRICS.findIndex(m => m.name === name)
+  const pvIdx = metricIdx('pv_count')
+  const exitIdx = metricIdx('exit_count')
+  const stayIdx = metricIdx('average_stay_time')
+  const ratioIdx = metricIdx('exit_ratio')
+  const total: number[] = VISITED_PAGE_METRICS.map(() => 0)
+  let pvCount = 0
+  let exitCount = 0
+  let stayWeighted = 0
+  const kw = keyword.toLowerCase()
+  for (let i = 0; i < names.length; i++) {
+    const url = String(names[i]?.[0]?.name || '')
+    if (url.toLowerCase().indexOf(kw) === -1) continue
+    const row = rows[i] || []
+    VISITED_PAGE_METRICS.forEach((m, j) => {
+      total[j] += Number(row[j]) || 0
+    })
+    pvCount += Number(row[pvIdx]) || 0
+    exitCount += Number(row[exitIdx]) || 0
+    stayWeighted += (Number(row[stayIdx]) || 0) * (Number(row[pvIdx]) || 0)
+  }
+  if (pvCount) {
+    total[stayIdx] = stayWeighted / pvCount
+    total[ratioIdx] = (exitCount / pvCount) * 100
+  }
+  return total
+}
+
 export function saveMetrics(key: string, metrics: MetricItem[]) {
   const names = metrics.map(m => m.name)
   localStorage.setItem(`metrics_${key}`, JSON.stringify(names))

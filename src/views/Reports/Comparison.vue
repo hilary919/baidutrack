@@ -28,6 +28,12 @@
             <span class="period-tag compare">{{ periodLabel.compare }}</span>
           </span>
         </el-form-item>
+        <el-form-item label="活动名称">
+          <el-select v-model="selectedActivity" placeholder="全部活动" clearable style="width: 220px">
+            <el-option label="全部活动" value="" />
+            <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="onSearch">查询</el-button>
         </el-form-item>
@@ -67,9 +73,13 @@
 import dayjs from 'dayjs'
 import store from '@/store'
 import api from '@/http/api'
-import { VISITED_PAGE_METRICS } from '@/utils/metrics'
+import { VISITED_PAGE_METRICS, aggregateByKeyword } from '@/utils/metrics'
+import { loadProjectConfig, getSiteActivities } from '@/utils/projectConfig'
 import { ElMessage } from 'element-plus'
 import { CaretTop, CaretBottom, Minus } from '@element-plus/icons-vue'
+
+// 按活动对比时按关键字过滤 URL 明细，需全量拉取（接口 max_results 有上限，设大值覆盖更多匹配）
+const ACTIVITY_MAX_RESULTS = 200
 
 function isPctMetric(name) {
   return name.includes('ratio')
@@ -89,6 +99,9 @@ export default {
       customB: [],
       summary: [],
       loading: false,
+      activityList: [],
+      selectedActivity: '',
+      projectConfig: null,
     }
   },
   components: { CaretTop, CaretBottom, Minus },
@@ -105,9 +118,25 @@ export default {
       }
       return { current: '', compare: '' }
     },
+    selectedActivityObj() {
+      return this.activityList.find(a => a.id === this.selectedActivity) || null
+    },
+    // 不能直接 watch "store.state.site.site_id"：Options API 字符串路径基于组件实例解析，模块级 store 不会被监听
+    siteId() {
+      return store.state.site.site_id
+    },
+  },
+  watch: {
+    siteId() {
+      this.refreshActivities()
+    },
   },
   created() {
     this.onModeChange('m-o-m')
+    loadProjectConfig().then(cfg => {
+      this.projectConfig = cfg
+      this.refreshActivities()
+    })
   },
   methods: {
     onModeChange(mode) {
@@ -121,12 +150,20 @@ export default {
         this.periodB = [prevMonth.subtract(1, 'year').startOf('month').format('YYYYMMDD'), prevMonth.subtract(1, 'year').endOf('month').format('YYYYMMDD')]
       }
     },
+    refreshActivities() {
+      this.activityList = this.projectConfig ? getSiteActivities(this.projectConfig, store.state.site.site_id) : []
+      if (this.selectedActivity && !this.activityList.some(a => a.id === this.selectedActivity)) {
+        this.selectedActivity = ''
+      }
+    },
     onSearch() {
       const siteId = store.state.site.site_id
       if (!siteId) return
       this.loading = true
       const metrics = VISITED_PAGE_METRICS.map(m => m.name).join(',')
-      const base = { site_id: siteId, metrics, method: 'visit/toppage/a', start_index: 0, max_results: 1 }
+      // 选中活动时按关键字过滤 URL 明细做聚合对比，需全量拉取；未选中沿用接口 sum
+      const keyword = this.selectedActivityObj?.keyword
+      const base = { site_id: siteId, metrics, method: 'visit/toppage/a', start_index: 0, max_results: keyword ? ACTIVITY_MAX_RESULTS : 1 }
       const a = this.compareMode === 'custom' ? this.customA : this.periodA
       const b = this.compareMode === 'custom' ? this.customB : this.periodB
       if (!a[0] || !a[1]) { ElMessage.warning('请选择当期日期范围'); this.loading = false; return }
@@ -137,8 +174,10 @@ export default {
       Promise.all([api.getData(pA), api.getData(pB)]).then(([resA, resB]) => {
         this.loading = false
         if (!resA || !resB) return
-        const sumA = resA.body?.data?.[0]?.result?.sum?.[0] || []
-        const sumB = resB.body?.data?.[0]?.result?.sum?.[0] || []
+        const resultA = resA.body?.data?.[0]?.result
+        const resultB = resB.body?.data?.[0]?.result
+        const sumA = keyword ? aggregateByKeyword(resultA, keyword) : (resultA?.sum?.[0] || [])
+        const sumB = keyword ? aggregateByKeyword(resultB, keyword) : (resultB?.sum?.[0] || [])
         this.summary = VISITED_PAGE_METRICS.map((m, i) => {
           const aVal = Number(sumA[i]) || 0
           const bVal = Number(sumB[i]) || 0
