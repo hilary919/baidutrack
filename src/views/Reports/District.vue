@@ -45,8 +45,27 @@
           </li>
         </template>
       </ul>
-      <el-table v-loading="loading" :data="tableData" style="width: 100%">
+      <el-table v-loading="loading" :data="tableData" style="width: 100%" @expand-change="onExpandChange">
         <el-table-column type="index" label="序号" width="50">
+        </el-table-column>
+        <el-table-column v-if="viewMode === 'province'" type="expand">
+          <template #default="{ row }">
+            <div class="expand-wrap">
+              <el-table :data="row.cities" size="small" v-loading="row.cityLoading">
+                <el-table-column prop="area" label="城市"></el-table-column>
+                <el-table-column
+                  v-for="item in searchItems"
+                  :key="item.name"
+                  :prop="item.name"
+                  :label="item.label"
+                >
+                  <template #default="{ row: cityRow }">
+                    {{ fmtVal(item.name, cityRow[item.name]) }}
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </template>
         </el-table-column>
         <el-table-column v-if="viewMode === 'city'" prop="province" label="省份" width="120">
         </el-table-column>
@@ -166,7 +185,7 @@ export default {
               return (item.value = resData.sum[0][index]);
             });
             resData.items[0].forEach((item) => {
-              that.tableData.push({ area: item[0].name || item[0].area });
+              that.tableData.push({ area: item[0].name || item[0].area, cities: [], cityLoading: false });
             });
             resData.items[1].forEach((dataRow, index) => {
               that.searchItems.forEach((search, index2) => {
@@ -226,6 +245,37 @@ export default {
         }
       });
     },
+    onExpandChange(row, expandedRows) {
+      // 省份行展开时加载该省城市数据（已加载则复用，避免重复请求）
+      if (expandedRows.indexOf(row) !== -1 && !row.cities.length) {
+        this.loadCities(row);
+      }
+    },
+    loadCities(row) {
+      const that = this;
+      row.cityLoading = true;
+      const params = {
+        ...that.params,
+        method: "visit/district/top",
+        viewType: "city",
+        area: row.area,
+        start_index: 0,
+      };
+      api.getData(params).then((res) => {
+        row.cityLoading = false;
+        if (!res) return;
+        const resData = res.body.data[0].result;
+        const cities = [];
+        resData.items[0].forEach((item, index) => {
+          const cityRow = { area: item[0].name || item[0].area };
+          that.searchItems.forEach((search, index2) => {
+            cityRow[search.name] = resData.items[1][index][index2];
+          });
+          cities.push(cityRow);
+        });
+        row.cities = cities;
+      });
+    },
     jsonsor(arr, sortBy) {
       var getSortFun = function (sortBy) {
         var sortFun = function (a, b) {
@@ -283,6 +333,10 @@ export default {
     font-weight: 700;
     color: #1a1a1a;
   }
+}
+.expand-wrap {
+  padding: 8px 16px;
+  background: #fafbfc;
 }
 :deep(.el-table) {
   --el-table-border-color: #f0f0f0;
