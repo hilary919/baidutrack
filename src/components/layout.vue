@@ -1,6 +1,6 @@
 <template>
-  <div class="home">
-    <el-header>
+  <div class="home" :class="{ 'hide-nav': hideNav }">
+    <el-header v-if="!hideNav">
       <div class="header-left">
         <el-icon class="collapse-btn" @click="isCollapse = !isCollapse">
           <fold v-if="!isCollapse" />
@@ -40,7 +40,7 @@
       </div>
     </el-header>
     <el-container>
-      <el-aside :width="isCollapse ? '64px' : '200px'">
+      <el-aside v-if="!hideNav" :width="isCollapse ? '64px' : '200px'">
         <el-menu
           :default-active="menuActive"
           mode="vertical"
@@ -63,6 +63,7 @@
           v-model="active_name"
           @tab-click="tabClick"
           @tab-remove="tabRemove"
+          :class="{ 'hide-tabs-header': hideNav }"
         >
           <el-tab-pane
             :key="item.path"
@@ -83,7 +84,7 @@
 
 <script lang="ts" setup>
 import { ArrowDown, Fold, Expand, HomeFilled, View, Location, DataAnalysis, Aim } from "@element-plus/icons-vue";
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, watch, computed } from "vue";
 import store from "@/store";
 import router from "@/router";
 import api from "@/http/api";
@@ -99,6 +100,8 @@ const isCollapse = ref(false);
 const menuActive = ref("/home");
 const active_name = ref("/home");
 const route = useRoute();
+// URL 参数 hideNav=1 时隐藏菜单/导航/面包屑，只显示页面主体
+const hideNav = computed(() => route.query.hideNav === "1");
 
 const iconMap: Record<string, any> = {
   HomeFilled,
@@ -205,6 +208,10 @@ onMounted(() => {
 </script>
 <style scoped lang="less">
 .home {
+  &.hide-nav {
+    :deep(.el-container) { height: 100vh; }
+    :deep(.el-tabs.hide-tabs-header .el-tabs__header) { display: none; }
+  }
   .el-header {
     display: flex;
     justify-content: space-between;
