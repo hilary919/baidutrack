@@ -4,7 +4,6 @@
       <el-form :inline="true" label-width="80px">
         <el-form-item label="活动名称">
           <el-select v-model="selectedActivity" placeholder="请选择活动" clearable style="width: 220px">
-            <el-option label="全部活动" value="" />
             <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id" />
           </el-select>
         </el-form-item>
