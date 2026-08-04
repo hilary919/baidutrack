@@ -1,3 +1,16 @@
+@import "./variables.less";
+
+:root {
+  // 统一 Element Plus 圆角与文字色，保证全站一致
+  --el-border-radius-base: @radius-sm;
+  --el-border-radius-small: 4px;
+  --el-text-color-primary: @text-main;
+  --el-text-color-regular: @text-secondary;
+  --el-text-color-secondary: @text-muted;
+  --el-border-color-light: @border-strong;
+  --el-border-color-lighter: @border;
+}
+
 html,
 body,
 div,
@@ -248,4 +261,20 @@ button {
 }
 .el-table .cell {
   font-size: 13px !important;
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 3px;
+  &:hover {
+    background: rgba(0, 0, 0, 0.28);
+  }
 }

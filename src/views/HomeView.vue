@@ -206,6 +206,7 @@ onMounted(() => fetchOverview());
 </script>
 
 <style scoped lang="less">
+@import "@/assets/less/variables.less";
 .dashboard {
   padding: 4px 0 0;
 }
@@ -217,30 +218,34 @@ onMounted(() => fetchOverview());
   h2 {
     font-size: 22px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: @text-main;
     margin: 0 0 4px;
     text-align: left;
   }
   .subtitle {
     margin: 0;
     font-size: 14px;
-    color: #999;
+    color: @text-muted;
   }
   .date-badge {
     padding: 6px 16px;
-    background: #ecf5ff;
-    color: #409eff;
-    border-radius: 6px;
+    background: @primary-light;
+    color: @primary;
+    border-radius: @radius-sm;
     font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
   }
 }
 .overview-section {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  background: @bg-card;
+  border-radius: @radius-md;
+  box-shadow: @shadow-card;
   padding: 20px 24px;
+  transition: box-shadow 0.2s ease;
+  &:hover {
+    box-shadow: @shadow-hover;
+  }
 }
 .section-header {
   display: flex;
@@ -250,12 +255,12 @@ onMounted(() => fetchOverview());
   h3 {
     font-size: 16px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: @text-main;
     margin: 0;
   }
   .header-hint {
     font-size: 12px;
-    color: #bbb;
+    color: @text-weak;
   }
   .el-button {
     margin-left: auto;
@@ -268,15 +273,15 @@ onMounted(() => fetchOverview());
 }
 .metric-card {
   padding: 16px 20px;
-  border-radius: 8px;
-  background: #fafbfc;
-  transition: background 0.2s;
+  border-radius: @radius-md;
+  background: @bg-hover;
+  transition: background 0.2s, box-shadow 0.2s ease;
   &:hover {
     background: #f0f2f5;
   }
   .mc-label {
     font-size: 13px;
-    color: #888;
+    color: @text-secondary;
     margin-bottom: 12px;
   }
   .mc-values {
@@ -292,15 +297,15 @@ onMounted(() => fetchOverview());
     .mc-num {
       font-size: 24px;
       font-weight: 700;
-      color: #1a1a1a;
+      color: @text-main;
       line-height: 1;
     }
     .mc-tag {
       font-size: 11px;
-      color: #bbb;
+      color: @text-weak;
     }
     .mc-yesterday .mc-num {
-      color: #999;
+      color: @text-muted;
     }
   }
   .mc-change {
@@ -310,12 +315,12 @@ onMounted(() => fetchOverview());
     align-items: center;
     gap: 2px;
     &.up {
-      color: #e34d59;
+      color: @trend-up;
     }
     &.down {
-      color: #00a870;
+      color: @trend-down;
     }
-    color: #999;
+    color: @text-muted;
   }
 }
 </style>

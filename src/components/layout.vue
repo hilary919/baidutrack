@@ -77,9 +77,11 @@
         </el-tabs>
         <div class="page-content">
           <router-view v-slot="{ Component }">
-            <keep-alive>
-              <component :is="Component" />
-            </keep-alive>
+            <Transition name="page-fade" mode="out-in">
+              <keep-alive>
+                <component :is="Component" />
+              </keep-alive>
+            </Transition>
           </router-view>
         </div>
       </el-main>
@@ -212,6 +214,7 @@ onMounted(() => {
 });
 </script>
 <style scoped lang="less">
+@import "@/assets/less/variables.less";
 .home {
   &.hide-nav {
     :deep(.el-container) { height: 100vh; }
@@ -225,8 +228,8 @@ onMounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #fff;
-    border-bottom: 1px solid #ebeef5;
+    background: @bg-card;
+    border-bottom: 1px solid @border-strong;
     box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
     padding: 0 20px;
     font-size: 18px;
@@ -240,29 +243,43 @@ onMounted(() => {
     .collapse-btn {
       font-size: 20px;
       cursor: pointer;
-      color: #666;
-      &:hover { color: #409eff; }
+      color: @text-secondary;
+      &:hover { color: @primary; }
     }
     h1 {
       font-size: 18px;
       font-weight: 600;
-      color: #1a1a1a;
+      color: @text-main;
       white-space: nowrap;
     }
   }
   .el-aside {
     transition: width 0.25s;
     overflow: hidden;
-    background: #fff;
+    background: @bg-card;
     box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
   }
   .el-menu {
     height: 100%;
     border-right: none;
+    &:not(.el-menu--collapse) {
+      padding: 8px;
+    }
+    .el-menu-item {
+      border-radius: @radius-sm;
+      margin-bottom: 4px;
+      height: 44px;
+      line-height: 44px;
+      &.is-active {
+        background: @primary-light;
+        color: @primary;
+        font-weight: 600;
+      }
+    }
   }
   .el-main {
     padding: 0;
-    background: #f5f6f8;
+    background: @bg-page;
   }
   .toolbar {
     display: inline-flex;
@@ -272,7 +289,7 @@ onMounted(() => {
     font-size: 14px;
     .el-dropdown { cursor: pointer; }
     .site-fixed {
-      color: #333; font-weight: 500;
+      color: @text-main; font-weight: 500;
     }
   }
   :deep(.el-container) {
@@ -281,9 +298,9 @@ onMounted(() => {
   :deep(.el-tabs) {
     .el-tabs__header {
       margin: 0;
-      background: #fff;
+      background: @bg-card;
       padding: 0;
-      border-bottom: 1px solid #f0f0f0;
+      border-bottom: 1px solid @border;
     }
     .el-tabs__nav-wrap {
       padding: 0 20px;
@@ -294,12 +311,12 @@ onMounted(() => {
       height: 44px;
       line-height: 44px;
       font-size: 13px;
-      color: #888;
+      color: @text-muted;
       border: none !important;
       padding: 0 16px !important;
       position: relative;
       &.is-active {
-        color: #1a1a1a;
+        color: @text-main;
         font-weight: 600;
         &::after {
           content: '';
@@ -308,15 +325,23 @@ onMounted(() => {
           left: 12px;
           right: 12px;
           height: 2px;
-          background: #409eff;
+          background: @primary;
           border-radius: 1px 1px 0 0;
         }
       }
-      &:hover { color: #409eff; }
+      &:hover { color: @primary; }
     }
   }
   .page-content {
     padding: 16px;
+  }
+  .page-fade-enter-active,
+  .page-fade-leave-active {
+    transition: opacity 0.16s ease;
+  }
+  .page-fade-enter-from,
+  .page-fade-leave-to {
+    opacity: 0;
   }
 }
 </style>

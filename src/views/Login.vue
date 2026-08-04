@@ -65,7 +65,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
   });
 };
 </script>
-<style lang="scss" scoped>
+<style lang="less" scoped>
+@import "@/assets/less/variables.less";
 .login {
   background: url("@/assets/images/loginbg.jpg") center/cover;
   height: 100vh;
@@ -73,8 +74,8 @@ const submitForm = async (formEl: FormInstance | undefined) => {
   align-items: center;
   justify-content: center;
   .login-container {
-    background: #fff;
-    border-radius: 12px;
+    background: @bg-card;
+    border-radius: @radius-lg;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
     padding: 40px 36px 32px;
     width: 420px;
@@ -82,7 +83,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
       text-align: center;
       font-size: 22px;
       font-weight: 600;
-      color: #1a1a1a;
+      color: @text-main;
       margin-bottom: 28px;
     }
   }

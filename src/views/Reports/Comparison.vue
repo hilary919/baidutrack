@@ -196,10 +196,10 @@ export default {
   display: flex; align-items: center; gap: 10px; font-size: 14px;
   .period-tag {
     padding: 5px 14px; border-radius: 4px; font-weight: 600;
-    &.current { background: #ecf5ff; color: #409eff; }
-    &.compare { background: #fef0f0; color: #e34d59; }
+    &.current { background: @primary-light; color: @primary; }
+    &.compare { background: #fef0f0; color: @trend-up; }
   }
-  .vs-text { color: #bbb; font-weight: 700; font-size: 16px; }
+  .vs-text { color: @text-weak; font-weight: 700; font-size: 16px; }
 }
 .compare-grid {
   display: grid;
@@ -207,37 +207,37 @@ export default {
   gap: 16px;
 }
 .compare-card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  background: @bg-card;
+  border-radius: @radius-lg;
+  box-shadow: @shadow-card;
   padding: 20px 24px;
   display: flex; flex-direction: column; gap: 16px;
   transition: box-shadow 0.2s;
-  &:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  &:hover { box-shadow: @shadow-hover; }
   .cc-header {
-    font-size: 14px; font-weight: 600; color: #666;
+    font-size: 14px; font-weight: 600; color: @text-secondary;
   }
   .cc-body {
     display: flex; gap: 16px;
     .cc-period {
       flex: 1; display: flex; flex-direction: column; gap: 4px;
-      .cc-val { font-size: 28px; font-weight: 700; color: #1a1a1a; line-height: 1.1; }
-      .cc-tag { font-size: 11px; color: #bbb; }
-      &.compare .cc-val { color: #888; }
+      .cc-val { font-size: 28px; font-weight: 700; color: @text-main; line-height: 1.1; }
+      .cc-tag { font-size: 11px; color: @text-weak; }
+      &.compare .cc-val { color: @text-secondary; }
     }
   }
   .cc-footer {
     display: flex; align-items: center; gap: 8px;
-    padding-top: 12px; border-top: 1px solid #f0f0f0;
+    padding-top: 12px; border-top: 1px solid @border;
     font-size: 14px; font-weight: 600;
     .cc-diff { font-size: 16px; }
     .cc-rate { font-size: 13px; margin-left: auto; }
-    &.up   { color: #e34d59; }
-    &.down { color: #00a870; }
-    color: #bbb;
+    &.up   { color: @trend-up; }
+    &.down { color: @trend-down; }
+    color: @text-weak;
   }
 }
 .empty-hint {
-  text-align: center; padding: 60px 0; color: #bbb; font-size: 15px;
+  text-align: center; padding: 60px 0; color: @text-weak; font-size: 15px;
 }
 </style>

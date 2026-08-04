@@ -1,4 +1,5 @@
 // 报表页面通用样式：在页面 <style scoped lang="less"> 顶部 @import 使用
+@import "./variables.less";
 .container {
   display: flex;
   flex-direction: column;
@@ -6,10 +7,14 @@
 }
 .query-card,
 .result-card {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  background: @bg-card;
+  border-radius: @radius-md;
+  box-shadow: @shadow-card;
   padding: 20px 24px;
+  transition: box-shadow 0.2s ease;
+  &:hover {
+    box-shadow: @shadow-hover;
+  }
 }
 .query-card {
   :deep(.el-form) { margin-bottom: 0; }
@@ -20,17 +25,17 @@
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid @border;
 }
 .expand-wrap {
   padding: 8px 16px;
-  background: #fafbfc;
+  background: @bg-hover;
 }
 :deep(.el-table) {
-  --el-table-border-color: #f0f0f0;
+  --el-table-border-color: @border;
   .el-table__header th {
     background: #fafafa;
     font-weight: 600;
-    color: #333;
+    color: @text-main;
   }
 }
