@@ -1,0 +1,8 @@
+{
+  "userName": "",
+  "accessToken": "",
+  "activities": [
+    { "id": "1", "name": "618大促", "keyword": "618" },
+    { "id": "2", "name": "双11", "keyword": "shuang11" }
+  ]
+}
