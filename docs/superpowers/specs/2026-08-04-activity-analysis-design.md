@@ -47,7 +47,8 @@
 
 - 配置文件只加载一次（模块级缓存），加载失败按空配置处理
 - URL 参数优先于配置文件，URL 存在凭证时不再尝试加载配置文件
-- 配置文件凭证校验失败时**不清理** localStorage 已有登录态（避免误杀正常登录用户）
+- **配置凭证校验失败时的状态恢复（关键规则）**：写入配置凭证前先记录 `prevLoginUser = localStorage.getItem('loginUser')`；若 `getSiteList` 校验失败，先恢复 `prevLoginUser`（有则写回，无则移除），再继续走第 3 步 localStorage 判断。这样：配置凭证无效时不会 fail-open 放行，也不会误杀此前正常登录的会话（fail-closed 于配置凭证、无损于已有登录态）
+- 安全提示：配置文件中的 accessToken 会随 public 目录对外可访问，仅适用于内部工具场景；如凭证泄露风险不可接受，应改为仅配置 activities 并在部署侧注入凭证
 
 ## 4. 活动分析页面
 
@@ -55,7 +56,7 @@
 
 ### 4.1 查询条件
 
-- **活动名称**：el-select，选项 = 「全部活动」+ 配置文件 activities 列表（value 为活动对象或 index，label 为 name）。配置为空时仅「全部活动」
+- **活动名称**：el-select，选项 = 「全部活动」（value 为空）+ 配置文件 activities 列表（value 为活动 id 字符串，label 为 name）。配置为空时仅「全部活动」
 - **统计日期**：el-date-picker daterange，默认当月 1 号 ~ 昨日，格式 `YYYYMMDD`
 - **列配置**：复用 `MetricSelector`（storage-key 用 `activityanalysis`），指标沿用 `VISITED_PAGE_METRICS`
 - **查询 / 导出**按钮
@@ -67,13 +68,18 @@
 **聚合模式（默认，未选具体活动）**：
 
 - 拉取当月全量 URL：`max_results` 设为接口 total（与 PageView 关键字过滤一致，先查一次拿 total 再全量拉取）
-- 客户端按关键字归组：URL 含活动 keyword（大小写不敏感）→ 归入该活动；未匹配任何活动的 URL 归入「其他」行
+- 客户端按关键字归组：URL 含活动 keyword（大小写不敏感）→ 归入该活动；未匹配任何活动的 URL 归入「其他」行；同一 URL 命中多个关键字时按配置顺序取第一个
 - 每行：活动名、匹配 URL 数、各指标求和
-- 指标格式化沿用 `formatMetricValue`；ratio 类指标（如退出率）对求和结果按行内 `pv_count` 重算（退出次数/pv），不直接相加
+- **指标重算规则（关键）**：聚合模式下**无条件请求完整指标集**（`VISITED_PAGE_METRICS` 全部 8 项，与列配置无关），按行聚合时：
+  - 计数类指标（pv_count、visitor_count、ip_count、visit1_count、outward_count、exit_count）：直接求和
+  - ratio 类指标（exit_ratio）：按行内 `exit_count / pv_count × 100` 重算，不直接相加
+  - 平均时长（average_stay_time）：按 pv_count 加权平均 `Σ(时长×pv) / Σpv`，不直接相加
+  - 列配置只决定**展示哪些列**；未勾选的指标仅参与内部计算（重算所需分子/分母始终有数据）
+- 汇总条（顶部概览）：取聚合结果全部行（含「其他」）之和，计数类求和、ratio/时长按上述规则重算，**不**直接取接口 `resData.sum`（sum 是全站口径，与活动聚合口径不一致）
 
 **明细模式（选中具体活动）**：
 
-- 按该活动 keyword 过滤 URL，展示匹配 URL 明细 + 顶部汇总
+- 按该活动 keyword 过滤 URL，展示匹配 URL 明细 + 顶部汇总（汇总取接口 `resData.sum`，与 PageView 一致）
 - 分页逻辑同 PageView（start_index / max_results）
 
 ### 4.3 表格与分页
@@ -113,8 +119,8 @@
 
 ## 8. 测试
 
-- 认证优先级四层回退（URL → 配置文件 → localStorage → 登录页）手工验证
-- 聚合模式：含多个活动关键字、含未匹配 URL 的场景
+- 认证优先级四层回退（URL → 配置文件 → localStorage → 登录页）手工验证；含配置凭证无效时恢复已有登录态、无登录态时回登录页两个分支
+- 聚合模式：含多个活动关键字、含未匹配 URL 的场景；ratio/平均时长重算正确性（未勾选退出率列时聚合结果仍正确）
 - 明细模式：关键字过滤 + 分页
 - 列配置持久化（localStorage `metrics_activityanalysis`）
 - 导出功能（聚合/明细两种）
