@@ -352,7 +352,8 @@ const COUNT_METRICS = ["pv_count", "visitor_count", "ip_count", "visit1_count", 
 const AVG_STAY_INDEX = VISITED_PAGE_METRICS.findIndex(x => x.name === "average_stay_time");
 
 function emptyGroup(name) {
-  const g = { name, urlCount: 0, exitCount: 0, stayWeighted: 0 };
+  // 字段名 activityName 与表格 prop、导出列保持一致
+  const g = { activityName: name, urlCount: 0, exitCount: 0, stayWeighted: 0 };
   VISITED_PAGE_METRICS.forEach(m => { g[m.name] = 0; });
   return g;
 }
@@ -693,7 +694,7 @@ Run: `npm run dev`
 **场景 C — 边界**：
 8. 配置文件 activities 清空 → 下拉仅「全部活动」，聚合模式仅「其他」行
 9. 站点无数据（total=0）→ 表格空态（el-table 默认「暂无数据」），汇总条为 0
-10. 导出：聚合/明细两种，文件名含日期（明细含活动名），xlsx 内容与表格一致
+10. 导出：聚合/明细两种，文件名含日期（明细含活动名），xlsx 内容与表格一致（明细模式导出当前页数据，与受访页面行为一致）
 
 **场景 D — 站点切换**：
 11. 顶栏切换站点 → 活动分析自动按新站点重新聚合查询（`siteId` computed + watch 生效）
