@@ -185,7 +185,12 @@ export default {
               return (item.value = resData.sum[0][index]);
             });
             resData.items[0].forEach((item) => {
-              that.tableData.push({ area: item[0].name || item[0].area, cities: [], cityLoading: false });
+              that.tableData.push({
+                area: item[0].name || item[0].area,
+                areaCode: item[0].area,
+                cities: [],
+                cityLoading: false,
+              });
             });
             resData.items[1].forEach((dataRow, index) => {
               that.searchItems.forEach((search, index2) => {
@@ -258,7 +263,8 @@ export default {
         ...that.params,
         method: "visit/district/top",
         viewType: "city",
-        area: row.area,
+        // 接口 area 参数需要区域编码（同按城市查询 areaItem.area），不是展示名
+        area: row.areaCode,
         start_index: 0,
       };
       api.getData(params).then((res) => {
