@@ -50,8 +50,8 @@
         </el-table-column>
         <el-table-column v-if="viewMode === 'province'" type="expand">
           <template #default="{ row }">
-            <div class="expand-wrap">
-              <el-table :data="row.cities" size="small" v-loading="row.cityLoading">
+            <div class="expand-wrap" v-loading="row.cityLoading">
+              <el-table :data="row.cities" size="small">
                 <el-table-column prop="area" label="城市"></el-table-column>
                 <el-table-column
                   v-for="item in searchItems"
@@ -190,6 +190,7 @@ export default {
                 areaCode: item[0].area,
                 cities: [],
                 cityLoading: false,
+                cityLoaded: false,
               });
             });
             resData.items[1].forEach((dataRow, index) => {
@@ -252,8 +253,9 @@ export default {
     },
     onExpandChange(row, expandedRows) {
       // 省份行展开时加载该省城市数据（已加载则复用，避免重复请求）
-      if (expandedRows.indexOf(row) !== -1 && !row.cities.length) {
-        this.loadCities(row);
+      // 延迟到 nextTick 再触发加载：展开事件回调里同步修改 row 数据会重置 el-table 展开状态，导致首次点击不展开
+      if (expandedRows.indexOf(row) !== -1 && !row.cityLoaded) {
+        this.$nextTick(() => this.loadCities(row));
       }
     },
     loadCities(row) {
@@ -269,6 +271,7 @@ export default {
       };
       api.getData(params).then((res) => {
         row.cityLoading = false;
+        row.cityLoaded = true;
         if (!res) return;
         const resData = res.body.data[0].result;
         const cities = [];
@@ -343,6 +346,7 @@ export default {
 .expand-wrap {
   padding: 8px 16px;
   background: #fafbfc;
+  min-height: 100px;
 }
 :deep(.el-table) {
   --el-table-border-color: #f0f0f0;
