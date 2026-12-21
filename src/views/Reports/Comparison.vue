@@ -30,7 +30,20 @@
         </el-form-item>
         <el-form-item label="活动名称">
           <el-select v-model="selectedActivity" placeholder="请选择活动" clearable style="width: 220px">
-            <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id" />
+            <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id">
+              <div class="activity-option">
+                <span class="activity-option-name">{{ a.name }}</span>
+                <el-icon class="activity-option-edit" @mousedown.stop.prevent @click.stop="openEditActivity(a)">
+                  <Edit />
+                </el-icon>
+              </div>
+            </el-option>
+            <li class="activity-action-item" @mousedown.stop.prevent @click.stop="openAddActivity">
+              <el-icon><Plus /></el-icon> 添加活动
+            </li>
+            <li class="activity-action-item" @mousedown.stop.prevent @click.stop="resetActivities">
+              <el-icon><RefreshRight /></el-icon> 恢复默认
+            </li>
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -65,6 +78,26 @@
     </div>
 
     <div v-else-if="!loading" class="empty-hint">选择对比模式后点击查询</div>
+
+    <el-dialog
+      v-model="activityDialogVisible"
+      :title="activityDialogMode === 'add' ? '添加活动' : '编辑活动'"
+      width="440px"
+    >
+      <el-form :model="activityForm" label-width="100px">
+        <el-form-item label="活动名称">
+          <el-input v-model="activityForm.name" placeholder="如：618大促" />
+        </el-form-item>
+        <el-form-item label="URL 关键字">
+          <el-input v-model="activityForm.keyword" placeholder="用于匹配页面 URL 的关键字" />
+          <div class="form-tip">页面 URL 包含该关键字时归入此活动</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="activityDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveActivity">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -75,7 +108,7 @@ import api from '@/http/api'
 import { VISITED_PAGE_METRICS, aggregateByKeyword, isRatioMetric, isTimeMetric, formatDuration } from '@/utils/metrics'
 import { parseReportResult } from '@/utils/report'
 import { ElMessage } from 'element-plus'
-import { CaretTop, CaretBottom, Minus } from '@element-plus/icons-vue'
+import { CaretTop, CaretBottom, Minus, Edit, Plus, RefreshRight } from '@element-plus/icons-vue'
 import activitySelector from '@/mixins/activitySelector'
 
 // 按活动对比时按关键字过滤 URL 明细，需全量拉取（接口 max_results 有上限，设大值覆盖更多匹配）
@@ -84,7 +117,7 @@ const ACTIVITY_MAX_RESULTS = 200
 export default {
   name: 'ComparisonPage',
   mixins: [activitySelector],
-  components: { CaretTop, CaretBottom, Minus },
+  components: { CaretTop, CaretBottom, Minus, Edit, Plus, RefreshRight },
   data() {
     return {
       compareMode: 'm-o-m',
@@ -240,4 +273,21 @@ export default {
 .empty-hint {
   text-align: center; padding: 60px 0; color: @text-weak; font-size: 15px;
 }
+.activity-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  .activity-option-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .activity-option-edit {
+    flex-shrink: 0; cursor: pointer; color: @text-weak;
+    &:hover { color: @primary; }
+  }
+}
+.activity-action-item {
+  display: flex; align-items: center; gap: 6px;
+  height: 34px; line-height: 34px; padding: 0 20px;
+  margin-top: 4px; border-top: 1px solid @border;
+  font-size: 14px; color: @primary; cursor: pointer;
+  list-style: none;
+  &:hover { background: @bg-hover; }
+}
+.form-tip { font-size: 12px; color: @text-weak; line-height: 1.5; }
 </style>

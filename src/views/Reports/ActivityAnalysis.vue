@@ -4,7 +4,20 @@
       <el-form :inline="true" label-width="80px">
         <el-form-item label="活动名称">
           <el-select v-model="selectedActivity" placeholder="请选择活动" clearable style="width: 220px">
-            <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id" />
+            <el-option v-for="a in activityList" :key="a.id" :label="a.name" :value="a.id">
+              <div class="activity-option">
+                <span class="activity-option-name">{{ a.name }}</span>
+                <el-icon class="activity-option-edit" @mousedown.stop.prevent @click.stop="openEditActivity(a)">
+                  <Edit />
+                </el-icon>
+              </div>
+            </el-option>
+            <li class="activity-action-item" @mousedown.stop.prevent @click.stop="openAddActivity">
+              <el-icon><Plus /></el-icon> 添加活动
+            </li>
+            <li class="activity-action-item" @mousedown.stop.prevent @click.stop="resetActivities">
+              <el-icon><RefreshRight /></el-icon> 恢复默认
+            </li>
           </el-select>
         </el-form-item>
         <el-form-item label="统计日期">
@@ -80,6 +93,26 @@
         ></el-pagination>
       </div>
     </div>
+
+    <el-dialog
+      v-model="activityDialogVisible"
+      :title="activityDialogMode === 'add' ? '添加活动' : '编辑活动'"
+      width="440px"
+    >
+      <el-form :model="activityForm" label-width="100px">
+        <el-form-item label="活动名称">
+          <el-input v-model="activityForm.name" placeholder="如：618大促" />
+        </el-form-item>
+        <el-form-item label="URL 关键字">
+          <el-input v-model="activityForm.keyword" placeholder="用于匹配页面 URL 的关键字" />
+          <div class="form-tip">页面 URL 包含该关键字时归入此活动</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="activityDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveActivity">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -87,6 +120,7 @@
 import store from "@/store";
 import api from "@/http/api";
 import { ElMessage } from "element-plus";
+import { Edit, Plus, RefreshRight } from "@element-plus/icons-vue";
 import { exportExcel } from "@/utils/export";
 import { loadMetrics, VISITED_PAGE_METRICS, formatMetricValue } from "@/utils/metrics";
 import { parseReportResult, getDefaultDateRange } from "@/utils/report";
@@ -107,7 +141,7 @@ function emptyGroup(name) {
 
 export default {
   name: "ActivityAnalysis",
-  components: { SummaryStats, MetricSelector },
+  components: { SummaryStats, MetricSelector, Edit, Plus, RefreshRight },
   mixins: [activitySelector],
   data() {
     return {
@@ -144,6 +178,11 @@ export default {
     },
   },
   methods: {
+    // 活动配置变更后重新查询（活动分析页会按活动聚合）
+    onActivitiesChanged() {
+      this.autoSiteId = null;
+      this.tryAutoQuery();
+    },
     tryAutoQuery() {
       const siteId = store.state.site.site_id;
       if (!siteId || !this.configLoaded || this.autoSiteId === siteId) return;
@@ -340,4 +379,21 @@ export default {
 
 <style scoped lang="less">
 @import "@/assets/less/report.less";
+.activity-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  .activity-option-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .activity-option-edit {
+    flex-shrink: 0; cursor: pointer; color: @text-weak;
+    &:hover { color: @primary; }
+  }
+}
+.activity-action-item {
+  display: flex; align-items: center; gap: 6px;
+  height: 34px; line-height: 34px; padding: 0 20px;
+  margin-top: 4px; border-top: 1px solid @border;
+  font-size: 14px; color: @primary; cursor: pointer;
+  list-style: none;
+  &:hover { background: @bg-hover; }
+}
+.form-tip { font-size: 12px; color: @text-weak; line-height: 1.5; }
 </style>
